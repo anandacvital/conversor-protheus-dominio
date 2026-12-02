@@ -36,8 +36,9 @@ export function paraCentavos(v: unknown): number | null {
  */
 export function paraDataIso(v: unknown): string | null {
   if (v instanceof Date && !isNaN(v.getTime())) {
-    // Datas do Excel chegam à meia-noite local: usamos os campos locais.
-    return `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}`
+    // O leitor de planilhas entrega as datas à meia-noite UTC: usamos os campos UTC
+    // (com os campos locais, no fuso do Brasil a data voltaria um dia).
+    return v.toISOString().slice(0, 10)
   }
   if (typeof v === 'number' && v > 20000 && v < 80000) {
     // Série do Excel: dias desde 30/12/1899.

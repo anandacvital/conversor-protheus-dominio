@@ -73,7 +73,7 @@ describe('de/para e plano', () => {
 
   it('Item Contábil: genérica antes do ano de individualização, individual depois, genérica + alerta sem item mapeado', () => {
     const t = planilha(
-      linha({ tipo: 'Partida Dobrada', data: '10/12/2025', doc: '1', d: C.fornecedores, c: C.banco, valor: 1, itemD: 'F001' }),
+      linha({ tipo: 'Partida Dobrada', data: '10/12/2025', doc: '000001', d: C.fornecedores, c: C.banco, valor: 1, itemD: 'F001' }),
       linha({ tipo: 'Partida Dobrada', doc: '2', d: C.fornecedores, c: C.banco, valor: 1, itemD: 'F001' }),
       linha({ tipo: 'Partida Dobrada', doc: '3', d: C.fornecedores, c: C.banco, valor: 1, itemD: 'F999' }),
     )

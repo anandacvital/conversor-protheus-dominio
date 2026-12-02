@@ -72,6 +72,15 @@ export function lerTipo(valor: unknown): TipoLancamento | null {
 const texto = (v: unknown) => (v === null || v === undefined ? '' : String(v))
 
 /**
+ * Lote, SubLote, Doc e Linha são códigos com zeros à esquerda ("008850").
+ * Se a planilha os trouxer como número (8850), os zeros são recolocados.
+ */
+const codigo = (v: unknown, tamanho: number) => {
+  const t = texto(v).trim()
+  return /^\d+$/.test(t) ? t.padStart(tamanho, '0') : t
+}
+
+/**
  * Junta a continuação ao histórico. Se o pedaço anterior tem exatamente 40
  * caracteres, o Protheus cortou no meio do texto: junta direto. Senão, o
  * espaço final foi perdido na exportação: junta com espaço.
@@ -135,10 +144,10 @@ export function lerCtba102(tabela: unknown[][], colunas: ColunasCtba102 = COLUNA
       linhaPlanilha,
       filial: texto(r[colunas.filial]).trim(),
       data: data!,
-      lote: texto(r[colunas.lote]).trim(),
-      sublote: texto(r[colunas.sublote]).trim(),
-      doc: texto(r[colunas.doc]).trim(),
-      linha: texto(r[colunas.linha]).trim(),
+      lote: codigo(r[colunas.lote], 6),
+      sublote: codigo(r[colunas.sublote], 3),
+      doc: codigo(r[colunas.doc], 6),
+      linha: codigo(r[colunas.linha], 3),
       moeda: texto(r[colunas.moeda]).trim(),
       tipo: tipo!,
       // Partida simples: só uma conta vale, mesmo que a outra venha preenchida.

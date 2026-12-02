@@ -88,3 +88,35 @@ th { background: var(--azul-claro); }
 }
 .avisos { font-size: 0.85rem; color: var(--texto-suave); }
 code { background: var(--azul-claro); padding: 1px 5px; border-radius: 4px; font-size: 0.85em; }
+
+/* --- Abas --- */
+.abas { background: #fff; border-bottom: 1px solid var(--borda); display: flex; gap: 4px; padding: 0 16px; overflow-x: auto; }
+.abas button { background: transparent; color: var(--texto-suave); border-radius: 0; border-bottom: 3px solid transparent; padding: 12px 14px; white-space: nowrap; }
+.abas button:hover:not(:disabled) { background: var(--azul-claro); }
+.abas button.ativa { color: var(--azul); border-bottom-color: var(--azul); font-weight: 600; }
+button.link { background: none; color: var(--azul); padding: 0; text-decoration: underline; }
+button.link:hover:not(:disabled) { background: none; }
+
+/* --- Escolha de arquivo com aparência de botão --- */
+label.arquivo {
+  flex-direction: row; background: var(--azul); color: #fff; border-radius: 6px;
+  padding: 9px 16px; font-size: 0.95rem; cursor: pointer;
+}
+label.arquivo:hover { background: var(--azul-escuro); }
+label.arquivo input { display: none; }
+
+/* --- Indicadores --- */
+.indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 10px 0; }
+.indicador { border: 1px solid var(--borda); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.indicador span { font-size: 0.75rem; color: var(--texto-suave); }
+.indicador strong { font-size: 1.15rem; }
+.indicador.verde { background: var(--verde-fundo); }
+.indicador.amarelo { background: var(--amarelo-fundo); }
+.indicador.vermelho { background: var(--vermelho-fundo); color: var(--vermelho); }
+.indicador.cinza { background: #eef0f3; }
+
+/* --- Cores de status nas tabelas --- */
+tr.status-vermelho td:first-child { border-left: 4px solid var(--vermelho); }
+tr.status-amarelo td:first-child { border-left: 4px solid #d9a400; }
+tr.status-cinza td:first-child { border-left: 4px solid #9aa3ad; }
+table { display: block; overflow-x: auto; }

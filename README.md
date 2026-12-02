@@ -5,9 +5,10 @@ para o leiaute de importação da **Domínio Sistemas** ("Lançamentos Contábei
 Simples/Múltiplas 3.1"), com planilha de validação, aprovação humana e conferências
 automáticas.
 
-> **Situação atual: Etapa 0 (fundação e diagnóstico).** O site publicado ainda não
-> converte arquivos: ele testa o login Google, o acesso compartilhado ao Drive e gera
-> um CSV de teste para importar numa empresa de homologação da Domínio.
+> **Situação atual: Etapa 1 (motor de conversão).** A aba *Conversão e comparativo*
+> converte um CTBA102 a partir de uma planilha de configuração e compara o resultado com
+> uma conversão manual já validada. A aba *Diagnóstico* testa o Google Drive e gera o CSV
+> de homologação da Domínio. Cadastro no Drive e tela de aprovação vêm nas Etapas 2 e 3.
 
 ## Princípios
 
@@ -25,6 +26,7 @@ automáticas.
 | --- | --- | --- |
 | [Configurar o Google (OAuth)](docs/CONFIGURAR_GOOGLE.md) | Quem administra o projeto | Uma vez (e de novo na migração para o Workspace) |
 | [Testes da Etapa 0](docs/TESTES_ETAPA_0.md) | Ananda + um segundo usuário | Antes da Etapa 1 |
+| [Comparativo da Etapa 1](docs/COMPARATIVO_ETAPA_1.md) | Ananda | Aceite da Etapa 1 |
 | [Segurança dos dados](docs/SEGURANCA_DADOS.md) | Todos que mexem no repositório | Sempre |
 
 ## Como o código está organizado
@@ -33,6 +35,11 @@ automáticas.
 src/
   config.ts            Configurações (Client ID etc.) — vêm de variáveis, não do código
   core/                Regras de negócio, sem tela e sem Drive (testáveis isoladamente)
+    protheus/          Leitura do CTBA102 (documentos, Cont.Hist)
+    config/            Formato da configuração da empresa e leitura da planilha-modelo
+    conversao/         Motor: contas, mapas 1→N, regras, lotes, conferências,
+                       saldo inicial, registro de NFs (estorno entre meses)
+    comparar.ts        Comparativo conversor × CSV manual
     csv/
       dominio.ts       Gera o CSV da Domínio e BLOQUEIA lotes que a Domínio rejeitaria
       historico.ts     Limpa o histórico ("|", ";", quebras) e preserva o rastreio
