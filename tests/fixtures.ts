@@ -81,5 +81,16 @@ export function linha(p: {
   ]
 }
 
-/** Planilha completa: 2 linhas de cabeçalho + dados. */
-export const planilha = (...linhas: unknown[][]): unknown[][] => [['Listagem do Browse'], ['Filial', 'Data'], ...linhas]
+/** Cabeçalho do CTBA102 ("Listagem do Browse"): só os nomes das colunas. */
+export const CABECALHO_CTBA102 = [
+  'Filial', 'Data Lcto', 'Numero Lote', 'Sub Lote', 'Numero Doc', 'Numero Linha', 'Moeda Lancto', 'Tipo Lcto',
+  'Cta Debito', 'Cta Credito', 'Valor', 'Hist Lanc', 'C Custo Deb', 'C Custo Crd', 'Item Conta D', 'Item Conta C',
+  'Cod Cl Val D', 'Cod Cl Val C', 'Empresa Orig', 'Filial Orig', 'Origem', 'Status Conf.', 'Obs Conf', 'Nro Diario',
+  'Estorno/Canc', 'Estorno',
+]
+
+/** Planilha completa: linha de título + cabeçalho + dados (dados a partir da linha 3). */
+export const planilha = (...linhas: unknown[][]): unknown[][] => [['Listagem do Browse'], CABECALHO_CTBA102, ...linhas]
+
+/** Exportação SEM a linha de título: cabeçalho na linha 1, dados a partir da 2. */
+export const planilhaSemTitulo = (...linhas: unknown[][]): unknown[][] => [CABECALHO_CTBA102, ...linhas]

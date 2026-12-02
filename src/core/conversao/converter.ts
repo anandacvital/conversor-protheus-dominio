@@ -263,6 +263,8 @@ function converterDocumento(
 
   // 2. Alertas por linha e linhas excluídas individualmente
   const linhasValidas: LinhaProtheus[] = []
+  // Cada sinalização (REC, PIX...) aparece UMA vez por documento, na 1ª linha em que ocorre.
+  const sinalizados = new Set<string>()
   for (const l of doc.linhas) {
     if (l.valorCentavos === 0) {
       linhasExcluidas.push({ linha: l, motivo: 'Valor zero' })
@@ -275,7 +277,11 @@ function converterDocumento(
     if (opcoes.periodo && (l.data < opcoes.periodo.inicio || l.data > opcoes.periodo.fim)) {
       mensagens.push({ nivel: 'AMARELO', texto: `Data ${l.data} fora do período selecionado`, linhaPlanilha: l.linhaPlanilha })
     }
-    mensagens.push(...sinalizacoes(config, l))
+    for (const m of sinalizacoes(config, l)) {
+      if (sinalizados.has(m.texto)) continue
+      sinalizados.add(m.texto)
+      mensagens.push(m)
+    }
     linhasValidas.push(l)
   }
 

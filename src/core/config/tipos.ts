@@ -114,7 +114,10 @@ export interface ConfigEmpresa {
 export const REGRAS_PADRAO: RegrasEmpresa = {
   lotesExcluidos: [],
   apuracao: {
-    padroesHistorico: ['APURACAO DO RESULTADO', 'APURACAO DE RESULTADO', 'ZERAMENTO'],
+    // "TRANSFERENCIA PARA RESULTADO (DO EXERCICIO)": formato dos zeramentos
+    // trimestrais visto nos arquivos reais (o lote de encerramento muda de
+    // empresa para empresa; o histórico é critério mais estável).
+    padroesHistorico: ['APURACAO DO RESULTADO', 'APURACAO DE RESULTADO', 'ZERAMENTO', 'TRANSFERENCIA PARA RESULTADO'],
     lotesEncerramento: [],
     importarNosAnos: [],
   },

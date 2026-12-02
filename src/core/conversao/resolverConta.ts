@@ -61,10 +61,26 @@ export function resolverConta(ix: Indices, contaProtheus: string, item: string, 
   const mapa = ix.config.mapasItem.find((m) => m.contaProtheus === contaProtheus)
   if (mapa) {
     if (ano < mapa.anoIndividualizacao) {
+      if (!mapa.contaGenerica) {
+        return {
+          nivel: 'VERMELHO',
+          mensagens: [`Conta ${contaProtheus}: ano ${ano} é anterior à individualização e não há conta genérica no MapaItem`],
+        }
+      }
       return validarReduzido(ix, mapa.contaGenerica, `Conta ${contaProtheus} (ano ${ano}, conta genérica)`)
     }
     const individual = item ? mapa.itens[item] : undefined
     if (individual) return validarReduzido(ix, individual, `Conta ${contaProtheus}, item ${item}`)
+    if (!mapa.contaGenerica) {
+      return {
+        nivel: 'VERMELHO',
+        mensagens: [
+          item
+            ? `Conta ${contaProtheus}: item ${item} sem conta individual e sem conta genérica cadastrada no MapaItem`
+            : `Conta ${contaProtheus} sem Item Contábil e sem conta genérica cadastrada no MapaItem`,
+        ],
+      }
+    }
     const r = validarReduzido(ix, mapa.contaGenerica, `Conta ${contaProtheus}`)
     return {
       ...r,

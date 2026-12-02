@@ -171,7 +171,7 @@ export default function Comparativo() {
 
           {resultado.leitura.erros.length > 0 && (
             <ul className="avisos">
-              {resultado.leitura.erros.slice(0, 50).map((e, i) => <li key={i}>Linha {e.linhaPlanilha} da planilha: {e.mensagem}</li>)}
+              {resultado.leitura.erros.slice(0, 50).map((e, i) => <li key={i}>{e.linhaPlanilha ? `Linha ${e.linhaPlanilha} da planilha: ` : ''}{e.mensagem}</li>)}
             </ul>
           )}
 

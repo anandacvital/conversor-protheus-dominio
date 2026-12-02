@@ -214,3 +214,39 @@ describe('histórico com "|"', () => {
     expect(csv.texto).not.toMatch(/TARIFA\|/)
   })
 })
+
+describe('ajustes do comparativo com arquivos reais', () => {
+  it('"TRANSFERENCIA PARA RESULTADO" (em 2 pedaços via Cont.Hist) é reconhecido como apuração', () => {
+    const { docs } = processar(
+      planilha(
+        linha({ tipo: 'Partida Dobrada', d: C.caixa, c: C.banco, valor: 9, hist: 'TRANSFERENCIA PARA RESULTADO' }),
+        linha({ tipo: 'Cont.Hist', hist: 'DO EXERCICIO' }),
+      ),
+    )
+    expect(docs[0].ehApuracao).toBe(true)
+    expect(docs[0].status).toBe('CINZA')
+  })
+
+  it('sinalização (REC) aparece uma vez por documento, não uma vez por linha', () => {
+    const { docs } = processar(
+      planilha(
+        linha({ tipo: 'Debito', d: C.caixa, valor: 5, hist: 'RECIBO R/123 FICTICIO' }),
+        linha({ tipo: 'Credito', c: C.banco, valor: 5, hist: 'RECIBO R/123 FICTICIO' }),
+      ),
+    )
+    expect(docs[0].mensagens.filter((m) => m.texto.startsWith('REC:'))).toHaveLength(1)
+  })
+
+  it('item sem conta individual e MapaItem sem genérica: mensagem clara, sem "reduzido  não existe"', () => {
+    const config = configFicticia()
+    config.mapasItem[0].contaGenerica = ''
+    const { docs } = processar(
+      planilha(linha({ tipo: 'Partida Dobrada', d: C.fornecedores, c: C.banco, valor: 5, itemD: 'F999' })),
+      config,
+    )
+    const textos = docs[0].mensagens.map((m) => m.texto).join(' | ')
+    expect(docs[0].status).toBe('VERMELHO')
+    expect(textos).toMatch(/item F999 sem conta individual e sem conta genérica/)
+    expect(textos).not.toMatch(/reduzido\s+não existe/)
+  })
+})

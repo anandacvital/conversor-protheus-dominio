@@ -1,7 +1,7 @@
 // Leitura do CTBA102 — inclui o caso obrigatório "Cont.Hist".
 import { describe, expect, it } from 'vitest'
 import { juntarHistorico, lerCtba102, lerTipo } from '../src/core/protheus/leitorCtba102'
-import { C, linha, planilha } from './fixtures'
+import { C, CABECALHO_CTBA102, linha, planilha, planilhaSemTitulo } from './fixtures'
 
 describe('lerTipo', () => {
   it('reconhece os quatro tipos com ou sem acento', () => {
@@ -74,5 +74,77 @@ describe('lerCtba102', () => {
     const t = planilha(linha({ tipo: 'Partida Dobrada', d: C.caixa, c: C.banco, valor: 1 }))
     t[2][1] = 46037 // 15/01/2026
     expect(lerCtba102(t).linhas[0].data).toBe('2026-01-15')
+  })
+})
+
+describe('cabeçalho localizado pelos nomes', () => {
+  const dados = [
+    linha({ tipo: 'Partida Dobrada', d: C.caixa, c: C.banco, valor: 10, doc: '000001' }),
+    linha({ tipo: 'Partida Dobrada', d: C.caixa, c: C.banco, valor: 20, doc: '000002' }),
+  ]
+
+  it('com linha de título: cabeçalho na linha 2, dados a partir da 3', () => {
+    const r = lerCtba102(planilha(...dados))
+    expect(r.linhaCabecalho).toBe(2)
+    expect(r.linhas.map((l) => l.linhaPlanilha)).toEqual([3, 4])
+  })
+
+  it('SEM linha de título: a 1ª linha de dados não é descartada', () => {
+    const r = lerCtba102(planilhaSemTitulo(...dados))
+    expect(r.erros).toEqual([])
+    expect(r.linhaCabecalho).toBe(1)
+    expect(r.linhas.map((l) => l.valorCentavos)).toEqual([1000, 2000])
+    expect(r.linhas.map((l) => l.linhaPlanilha)).toEqual([2, 3])
+  })
+
+  it('mapeia pelo nome mesmo com colunas em outra ordem', () => {
+    const ordem = [...CABECALHO_CTBA102].reverse()
+    const inverter = (l: unknown[]) => [...l, ...Array(CABECALHO_CTBA102.length - l.length).fill('')].reverse()
+    const r = lerCtba102([ordem, ...dados.map(inverter)])
+    expect(r.erros).toEqual([])
+    expect(r.linhas[1]).toMatchObject({ contaDebito: C.caixa, contaCredito: C.banco, valorCentavos: 2000, doc: '000002' })
+  })
+
+  it('não confunde Filial com Filial Orig, nem Item Conta D com C Custo Deb', () => {
+    const r = lerCtba102(planilha(linha({ tipo: 'Debito', d: C.caixa, valor: 1, itemD: 'ITEM-X' })))
+    expect(r.linhas[0].filial).toBe('01')
+    expect(r.linhas[0].itemDebito).toBe('ITEM-X')
+  })
+
+  it('sem cabeçalho reconhecível: nada é lido e o erro aparece (nenhuma linha some em silêncio)', () => {
+    const r = lerCtba102([['Qualquer'], ...dados])
+    expect(r.linhas).toEqual([])
+    expect(r.erros[0].mensagem).toMatch(/Cabeçalho do CTBA102 não encontrado/)
+    expect(r.totalLidas).toBe(3)
+  })
+
+  it('coluna obrigatória ausente: erro que diz qual falta', () => {
+    const cab = CABECALHO_CTBA102.filter((n) => n !== 'Valor')
+    const r = lerCtba102([cab])
+    expect(r.erros[0].mensagem).toMatch(/faltam as colunas: Valor/)
+  })
+})
+
+describe('Cont.Hist: as duas regras confirmadas com arquivo real', () => {
+  it('pedaço < 40 caracteres (quebra em fim de palavra): junta COM espaço', () => {
+    const r = lerCtba102(
+      planilha(
+        linha({ tipo: 'Partida Dobrada', d: C.caixa, c: C.banco, valor: 1, hist: 'TRANSFERENCIA PARA RESULTADO' }),
+        linha({ tipo: 'Cont.Hist', hist: 'DO EXERCICIO' }),
+      ),
+    )
+    expect(r.linhas[0].historico).toBe('TRANSFERENCIA PARA RESULTADO DO EXERCICIO')
+  })
+
+  it('pedaço = 40 caracteres (corte no meio de um número): junta DIRETO', () => {
+    const p1 = 'PAGTO TITULO FICTICIO NF 0000012345 PARC' // 40
+    expect(p1).toHaveLength(40)
+    const r = lerCtba102(
+      planilha(
+        linha({ tipo: 'Partida Dobrada', d: C.caixa, c: C.banco, valor: 1, hist: 'PAGTO TITULO FICTICIO NF 000001234' + '5 PARC' }),
+        linha({ tipo: 'Cont.Hist', hist: 'ELA 01' }),
+      ),
+    )
+    expect(r.linhas[0].historico).toBe('PAGTO TITULO FICTICIO NF 0000012345 PARCELA 01')
   })
 })

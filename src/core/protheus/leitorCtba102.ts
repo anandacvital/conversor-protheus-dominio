@@ -6,7 +6,11 @@
  * testável sem arquivo real.
  *
  * Regras:
- *  - linhas 1 e 2 são cabeçalho; os dados começam na linha 3;
+ *  - o cabeçalho é LOCALIZADO pelos nomes (Filial, Data, Tipo Lcto) nas
+ *    primeiras linhas: há exportações com a linha de título ("Listagem do
+ *    Browse") e outras sem ela. As colunas são mapeadas pelo nome; se uma
+ *    coluna obrigatória não for encontrada, nada é lido e o erro aparece;
+ *  - os dados começam na linha seguinte ao cabeçalho;
  *  - "Cont.Hist" NÃO vira lançamento: o texto é juntado ao histórico da
  *    linha anterior;
  *  - linhas totalmente vazias são ignoradas;
@@ -17,7 +21,7 @@
 import { normalizarTexto, paraCentavos, paraDataIso, somenteDigitos } from '../util'
 import { chaveDocumento, type DocumentoProtheus, type LinhaProtheus, type TipoLancamento } from './modelo'
 
-/** Posição (base 0) de cada coluna. Padrão = leiaute descrito na especificação. */
+/** Posição (base 0) de cada coluna (-1 = coluna opcional ausente). */
 export interface ColunasCtba102 {
   filial: number
   data: number
@@ -40,6 +44,86 @@ export const COLUNAS_PADRAO: ColunasCtba102 = {
   contaDebito: 8, contaCredito: 9, valor: 10, historico: 11, itemDebito: 14, itemCredito: 15,
 }
 
+/**
+ * Nome exato de cada coluna no CTBA102 ("Listagem do Browse"), já sem
+ * acento e em maiúsculas. Conferido em exportações reais: mesmas 26 colunas,
+ * mesma ordem; só muda a linha do cabeçalho (1 ou 2).
+ */
+const NOME_EXATO: Record<keyof ColunasCtba102, string> = {
+  filial: 'FILIAL', data: 'DATA LCTO', lote: 'NUMERO LOTE', sublote: 'SUB LOTE', doc: 'NUMERO DOC',
+  linha: 'NUMERO LINHA', moeda: 'MOEDA LANCTO', tipo: 'TIPO LCTO', contaDebito: 'CTA DEBITO',
+  contaCredito: 'CTA CREDITO', valor: 'VALOR', historico: 'HIST LANC', itemDebito: 'ITEM CONTA D',
+  itemCredito: 'ITEM CONTA C',
+}
+
+/**
+ * Alternativa, se o nome exato não existir (outra versão do Protheus):
+ * reconhecimento por palavras. Vale a PRIMEIRA coluna que satisfizer a regra.
+ */
+const RECONHECER: Record<keyof ColunasCtba102, (n: string) => boolean> = {
+  filial: (n) => n === 'FILIAL',
+  data: (n) => n.startsWith('DATA') || n.startsWith('DT '),
+  sublote: (n) => /SUB\s*-?\s*LOTE/.test(n),
+  lote: (n) => /\bLOTE\b/.test(n) && !/SUB/.test(n),
+  doc: (n) => /\bDOC/.test(n),
+  linha: (n) => /\bLINHA\b/.test(n),
+  moeda: (n) => /\bMOEDA/.test(n),
+  tipo: (n) => /\bTIPO\b/.test(n),
+  contaDebito: (n) => /^(CTA|CONTA)\b/.test(n) && /\bDEB/.test(n),
+  contaCredito: (n) => /^(CTA|CONTA)\b/.test(n) && /\bCRED/.test(n),
+  valor: (n) => n.startsWith('VALOR') || n.startsWith('VLR'),
+  historico: (n) => /^HIST/.test(n),
+  itemDebito: (n) => /^ITEM\b/.test(n) && /\b(D|DEB\w*)$/.test(n),
+  itemCredito: (n) => /^ITEM\b/.test(n) && /\b(C|CRE?D\w*)$/.test(n),
+}
+
+/** Sem estas colunas não dá para converter: a leitura para com erro. */
+const OBRIGATORIAS: (keyof ColunasCtba102)[] = [
+  'data', 'lote', 'doc', 'tipo', 'contaDebito', 'contaCredito', 'valor', 'historico',
+]
+
+/** Nomes das colunas obrigatórias, para a mensagem de erro. */
+const NOME_COLUNA: Record<keyof ColunasCtba102, string> = {
+  filial: 'Filial', data: 'Data Lcto', lote: 'Lote', sublote: 'Sub Lote', doc: 'Documento', linha: 'Linha',
+  moeda: 'Moeda', tipo: 'Tipo Lcto', contaDebito: 'Conta Débito', contaCredito: 'Conta Crédito',
+  valor: 'Valor', historico: 'Histórico', itemDebito: 'Item Débito', itemCredito: 'Item Crédito',
+}
+
+/** Em quantas linhas do topo procurar o cabeçalho. */
+const LINHAS_BUSCA_CABECALHO = 10
+
+export interface Cabecalho {
+  /** Índice (base 0) da linha do cabeçalho na planilha. */
+  indice: number
+  colunas: ColunasCtba102
+}
+
+/**
+ * Procura o cabeçalho nas primeiras linhas: a primeira linha que tenha
+ * Filial, uma coluna de Data e Tipo Lcto. Devolve null se não achar.
+ */
+export function localizarCabecalho(tabela: unknown[][]): Cabecalho | { erro: string } {
+  for (let i = 0; i < Math.min(LINHAS_BUSCA_CABECALHO, tabela.length); i++) {
+    const nomes = (tabela[i] ?? []).map((c) => normalizarTexto(c))
+    const achou = (k: keyof ColunasCtba102) => {
+      const exato = nomes.indexOf(NOME_EXATO[k])
+      return exato >= 0 ? exato : nomes.findIndex((n) => n !== '' && RECONHECER[k](n))
+    }
+    if (achou('filial') < 0 || achou('data') < 0 || achou('tipo') < 0) continue
+    const colunas = Object.fromEntries(
+      (Object.keys(RECONHECER) as (keyof ColunasCtba102)[]).map((k) => [k, achou(k)]),
+    ) as unknown as ColunasCtba102
+    const faltam = OBRIGATORIAS.filter((k) => colunas[k] < 0)
+    if (faltam.length) {
+      return { erro: `Cabeçalho na linha ${i + 1}, mas faltam as colunas: ${faltam.map((k) => NOME_COLUNA[k]).join(', ')}` }
+    }
+    return { indice: i, colunas }
+  }
+  return {
+    erro: `Cabeçalho do CTBA102 não encontrado nas ${LINHAS_BUSCA_CABECALHO} primeiras linhas (procurei Filial, Data e Tipo Lcto).`,
+  }
+}
+
 /** Tamanho do histórico no Protheus: o texto vem quebrado em pedaços deste tamanho. */
 export const TAMANHO_HISTORICO_PROTHEUS = 40
 
@@ -56,6 +140,8 @@ export interface ResultadoLeitura {
   totalContHist: number
   /** Total de linhas com conteúdo lidas da planilha. */
   totalLidas: number
+  /** Linha (base 1) onde o cabeçalho foi encontrado; 0 se não encontrado. */
+  linhaCabecalho: number
   erros: ErroLeitura[]
 }
 
@@ -70,6 +156,8 @@ export function lerTipo(valor: unknown): TipoLancamento | null {
 }
 
 const texto = (v: unknown) => (v === null || v === undefined ? '' : String(v))
+/** Célula de uma coluna opcional: vazia se a coluna não existe. */
+const cel = (r: unknown[], i: number) => (i < 0 ? '' : r[i])
 
 /**
  * Lote, SubLote, Doc e Linha são códigos com zeros à esquerda ("008850").
@@ -94,14 +182,27 @@ export function juntarHistorico(anterior: string, ultimoPedaco: string, continua
     : anterior.replace(/\s+$/, '') + ' ' + cont.replace(/^\s+/, '')
 }
 
-export function lerCtba102(tabela: unknown[][], colunas: ColunasCtba102 = COLUNAS_PADRAO): ResultadoLeitura {
+/**
+ * @param colunas Só para testes ou leiautes especiais: força as posições.
+ *                O cabeçalho continua sendo localizado pelos nomes.
+ */
+export function lerCtba102(tabela: unknown[][], colunasForcadas?: ColunasCtba102): ResultadoLeitura {
   const linhas: LinhaProtheus[] = []
   const erros: ErroLeitura[] = []
   let totalContHist = 0
   let totalLidas = 0
   let ultimoPedaco = ''
 
-  for (let i = 2; i < tabela.length; i++) {
+  const cab = localizarCabecalho(tabela)
+  if ('erro' in cab) {
+    // Nada é lido: todas as linhas com conteúdo contam como não lidas.
+    const comConteudo = tabela.filter((r) => (r ?? []).some((c) => texto(c).trim() !== '')).length
+    erros.push({ linhaPlanilha: 0, mensagem: cab.erro })
+    return { linhas, documentos: [], totalContHist, totalLidas: comConteudo, linhaCabecalho: 0, erros }
+  }
+  const colunas = colunasForcadas ?? cab.colunas
+
+  for (let i = cab.indice + 1; i < tabela.length; i++) {
     const r = tabela[i] ?? []
     const linhaPlanilha = i + 1
     if (r.every((c) => texto(c).trim() === '')) continue
@@ -142,27 +243,27 @@ export function lerCtba102(tabela: unknown[][], colunas: ColunasCtba102 = COLUNA
 
     linhas.push({
       linhaPlanilha,
-      filial: texto(r[colunas.filial]).trim(),
+      filial: texto(cel(r, colunas.filial)).trim(),
       data: data!,
       lote: codigo(r[colunas.lote], 6),
-      sublote: codigo(r[colunas.sublote], 3),
+      sublote: codigo(cel(r, colunas.sublote), 3),
       doc: codigo(r[colunas.doc], 6),
-      linha: codigo(r[colunas.linha], 3),
-      moeda: texto(r[colunas.moeda]).trim(),
+      linha: codigo(cel(r, colunas.linha), 3),
+      moeda: texto(cel(r, colunas.moeda)).trim(),
       tipo: tipo!,
       // Partida simples: só uma conta vale, mesmo que a outra venha preenchida.
       contaDebito: tipo === 'CREDITO' ? '' : contaDebito,
       contaCredito: tipo === 'DEBITO' ? '' : contaCredito,
       valorCentavos: valor!,
       historico: histBruto.replace(/\s+$/, ''),
-      itemDebito: texto(r[colunas.itemDebito]).trim(),
-      itemCredito: texto(r[colunas.itemCredito]).trim(),
+      itemDebito: texto(cel(r, colunas.itemDebito)).trim(),
+      itemCredito: texto(cel(r, colunas.itemCredito)).trim(),
       continuacoes: [],
     })
     ultimoPedaco = histBruto
   }
 
-  return { linhas, documentos: agruparDocumentos(linhas), totalContHist, totalLidas, erros }
+  return { linhas, documentos: agruparDocumentos(linhas), totalContHist, totalLidas, linhaCabecalho: cab.indice + 1, erros }
 }
 
 /** Agrupa as linhas por Data + Lote + SubLote + Doc, mantendo a ordem do arquivo. */
