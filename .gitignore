@@ -1,0 +1,20 @@
+# DADOS REAIS NUNCA VAO PARA O GITHUB
+# Pasta para amostras reais (extratos, CSVs da Dominio, balancetes, razoes, ECD)
+amostras_reais/
+# Extensoes de dados, bloqueadas em qualquer subpasta
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+*.txt
+*.ecd
+*.ecf
+*.pdf
+*.zip
+# Excecao: saidas e dados FICTICIOS ficam em testes/fixtures/ (usar sufixo .ficticio.*)
+!testes/fixtures/*.ficticio.csv
+!testes/fixtures/*.ficticio.txt
+# Temporarios
+node_modules/
+.DS_Store
+dist/
