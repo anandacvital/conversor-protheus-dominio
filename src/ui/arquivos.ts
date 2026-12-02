@@ -9,6 +9,7 @@
  */
 import type ExcelJS from 'exceljs'
 import { MODELO_CONFIG, PARAMETROS } from '../core/config/planilhaConfig'
+import type { ConfigEmpresa } from '../core/config/tipos'
 import { decodificarWindows1252 } from '../core/csv/windows1252'
 
 const carregarExcelJS = async () => (await import('exceljs')).default
@@ -86,6 +87,50 @@ export async function gerarModeloConfig(): Promise<Blob> {
         }
       }
     }
+  }
+  const buffer = await wb.xlsx.writeBuffer()
+  return new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+}
+
+const STATUS_PLANILHA = { DIRETO: 'DIRETO', APROVADO: 'APROVADO', A_CONFIRMAR: 'A CONFIRMAR', PENDENTE: 'PENDENTE' }
+
+/**
+ * Exporta a configuração de uma empresa no MESMO formato da planilha-modelo
+ * (pode ser reimportada). Serve de cópia de segurança e para revisar no Excel.
+ */
+export async function gerarPlanilhaConfig(config: ConfigEmpresa): Promise<Blob> {
+  const ExcelJS = await carregarExcelJS()
+  const wb = new ExcelJS.Workbook()
+  const linhas: Record<string, unknown[][]> = {
+    Plano: config.plano.map((c) => [c.reduzido, c.classificacao, c.nome, c.analitica ? 'S' : 'N']),
+    DePara: config.depara.map((r) => [
+      r.contaProtheus, r.descricao ?? '', r.reduzido, STATUS_PLANILHA[r.status], r.criterio ?? '', r.aprovadoPor ?? '', r.aprovadoEm ?? '',
+    ]),
+    MapaItem: config.mapasItem.flatMap((m) => {
+      const itens = Object.entries(m.itens)
+      return itens.length
+        ? itens.map(([item, red]) => [m.contaProtheus, m.anoIndividualizacao, m.contaGenerica, item, red])
+        : [[m.contaProtheus, m.anoIndividualizacao, m.contaGenerica, '', '']]
+    }),
+    MapaDepreciacao: config.mapasDepreciacao.flatMap((m) =>
+      Object.entries(m.porContrapartida).map(([contra, red]) => [m.contaProtheus, contra, red]),
+    ),
+    LotesExcluidos: config.regras.lotesExcluidos.map((l) => [l.lote, l.motivo]),
+    Parametros: [
+      ['Anos com apuração importada', config.regras.apuracao.importarNosAnos.join(';')],
+      ['Lotes de encerramento', config.regras.apuracao.lotesEncerramento.join(';')],
+      ['Limite do Complemento Histórico', config.regras.limiteComplemento ?? ''],
+      ['Sufixo de rastreio', config.regras.sufixoRastreio],
+    ],
+  }
+  for (const [aba, cabecalho] of Object.entries(MODELO_CONFIG)) {
+    const ws = wb.addWorksheet(aba)
+    ws.addRow(cabecalho)
+    ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }
+    ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF083A73' } }
+    ws.columns.forEach((c) => (c.width = 24))
+    // Códigos como TEXTO: o Excel não pode comer zeros à esquerda nem virar notação científica.
+    for (const l of linhas[aba] ?? []) ws.addRow(l.map((v) => (typeof v === 'number' && aba !== 'MapaItem' ? String(v) : v)))
   }
   const buffer = await wb.xlsx.writeBuffer()
   return new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
