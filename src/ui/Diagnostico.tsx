@@ -27,6 +27,7 @@ import {
 import { escolherPasta, seletorDisponivel } from '../google/seletor'
 import { gerarCsvDominio } from '../core/csv/dominio'
 import { montarLotesTeste } from '../core/csv/csvTeste'
+import { pastaDaUrl, useSessao } from './sessao'
 
 interface RegistroAcesso {
   usuario: string
@@ -39,18 +40,10 @@ interface TesteAcesso {
 
 type Mensagem = { tipo: 'ok' | 'erro' | 'info'; texto: string }
 
-/** A pasta raiz pode vir no endereço (?pasta=ID) para facilitar o favorito. */
-const pastaDaUrl = () => new URLSearchParams(location.search).get('pasta')
-
-function guardarPastaNaUrl(id: string) {
-  const url = new URL(location.href)
-  url.searchParams.set('pasta', id)
-  history.replaceState(null, '', url)
-}
 
 export default function Diagnostico() {
-  const [usuario, setUsuario] = useState<{ nome: string; email: string } | null>(null)
-  const [pasta, setPasta] = useState<{ id: string; nome: string } | null>(null)
+  // Usuário e pasta são da sessão (valem para todas as abas).
+  const { usuario, setUsuario, pasta, usarPasta } = useSessao()
   const [linkPasta, setLinkPasta] = useState(pastaDaUrl() ?? '')
   const [acessos, setAcessos] = useState<RegistroAcesso[]>([])
   const [msg, setMsg] = useState<Record<string, Mensagem | undefined>>({})
@@ -79,11 +72,6 @@ export default function Diagnostico() {
       setUsuario(u)
       return { tipo: 'ok', texto: `Conectado como ${u.nome} (${u.email}).` }
     })
-
-  const usarPasta = (p: { id: string; nome: string }) => {
-    setPasta(p)
-    guardarPastaNaUrl(p.id)
-  }
 
   const criarPastaRaiz = () =>
     executar('pasta', async () => {

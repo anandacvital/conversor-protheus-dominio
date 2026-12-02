@@ -120,3 +120,26 @@ tr.status-vermelho td:first-child { border-left: 4px solid var(--vermelho); }
 tr.status-amarelo td:first-child { border-left: 4px solid #d9a400; }
 tr.status-cinza td:first-child { border-left: 4px solid #9aa3ad; }
 table { display: block; overflow-x: auto; }
+
+/* --- Etapa 2: cadastro --- */
+.abas.sub { border: 1px solid var(--borda); border-radius: 8px 8px 0 0; margin-bottom: -1px; }
+.bloco { border: 1px dashed var(--borda); border-radius: 6px; padding: 12px; margin: 12px 0; }
+textarea, select {
+  width: 100%; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 6px;
+  font-size: 0.9rem; font-family: inherit;
+}
+textarea { font-family: Consolas, monospace; font-size: 0.8rem; }
+.linha select { width: auto; }
+td select { width: auto; padding: 4px; }
+input.curto { width: 110px; flex: none; }
+td input { padding: 4px 6px; font-size: 0.85rem; }
+.texto-vermelho { color: var(--vermelho); }
+button.indicador { background: #fff; color: var(--texto); text-align: left; }
+button.indicador:hover:not(:disabled) { background: var(--azul-claro); }
+button.indicador.verde { background: var(--verde-fundo); }
+button.indicador.amarelo { background: var(--amarelo-fundo); }
+button.indicador.vermelho { background: var(--vermelho-fundo); }
+button.indicador.selecionado { outline: 2px solid var(--azul); }
+.paginacao { justify-content: center; align-items: center; }
+h3 { font-size: 0.95rem; margin: 18px 0 6px; color: var(--azul-escuro); }
+main { max-width: 1180px; }

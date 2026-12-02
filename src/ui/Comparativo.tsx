@@ -6,7 +6,8 @@
  * Etapa 1: comparar o CSV do conversor com um CSV manual já validado.
  *
  * Passos:
- *   1. configuração da empresa (planilha-modelo com plano, de/para, mapas);
+ *   1. configuração da empresa: cadastrada no Drive (Etapa 2) ou a
+ *      planilha-modelo com plano, de/para e mapas;
  *   2. CTBA102 do mês;
  *   3. resultado: conferências, pendências e CSV;
  *   4. comparativo com o CSV manual.
@@ -20,7 +21,11 @@ import { converterDocumentos, type DocumentoConvertido } from '../core/conversao
 import { gerarCsvDominio } from '../core/csv/dominio'
 import { lerCtba102, type ResultadoLeitura } from '../core/protheus/leitorCtba102'
 import { formatarMoeda } from '../core/util'
+import { empresasAtivas, type Empresa } from '../core/empresas/modelo'
+import { validarConfig } from '../core/empresas/validarConfig'
+import { abrirCadastro, abrirConfig as abrirConfigDrive } from '../google/cadastro'
 import { baixar, gerarModeloConfig, lerCsv, lerPrimeiraAba, lerXlsx } from './arquivos'
+import { useSessao } from './sessao'
 
 interface Resultado {
   leitura: ResultadoLeitura
@@ -37,6 +42,9 @@ const fimDoMes = (mes: string) => {
 }
 
 export default function Comparativo() {
+  const { usuario, pasta } = useSessao()
+  const [empresas, setEmpresas] = useState<Empresa[] | null>(null)
+  const [escolhida, setEscolhida] = useState('')
   const [cfg, setCfg] = useState<(ResultadoConfig & { arquivo: string }) | null>(null)
   const [mes, setMes] = useState('')
   const [resultado, setResultado] = useState<(Resultado & { arquivo: string }) | null>(null)
@@ -62,6 +70,18 @@ export default function Comparativo() {
       setResultado(null)
       setComparativo(null)
       setCfg({ ...lerPlanilhaConfig(await lerXlsx(f)), arquivo: f.name })
+    })
+
+  /** Configuração vinda do cadastro no Drive (Etapa 2). */
+  const listarEmpresas = () => tentar('config', async () => setEmpresas(empresasAtivas((await abrirCadastro(pasta!.id)).dados)))
+  const usarEmpresa = () =>
+    tentar('config', async () => {
+      const e = empresas!.find((x) => x.cnpj === escolhida)!
+      const lido = await abrirConfigDrive(e)
+      setResultado(null)
+      setComparativo(null)
+      const erros = validarConfig(lido.dados.config).filter((p) => p.nivel === 'VERMELHO').map((p) => `${p.onde}: ${p.texto}`)
+      setCfg({ config: lido.dados.config, erros, arquivo: `${e.nomeCurto} (Drive, salvo em ${new Date(lido.dados.atualizadoEm).toLocaleString('pt-BR')})` })
     })
 
   const converter = (f: File) =>
@@ -105,6 +125,23 @@ export default function Comparativo() {
           Planilha com o plano da Domínio, o de/para e os mapas especiais. Primeira vez? Baixe o modelo, preencha e
           guarde no Drive (nunca no GitHub).
         </p>
+        {usuario && pasta ? (
+          <div className="linha">
+            {!empresas ? (
+              <button disabled={ocupado} onClick={listarEmpresas}>Usar empresa cadastrada no Drive</button>
+            ) : (
+              <>
+                <select value={escolhida} onChange={(e) => setEscolhida(e.target.value)}>
+                  <option value="">Escolha a empresa...</option>
+                  {empresas.map((e) => <option key={e.cnpj} value={e.cnpj}>{e.nomeCurto}</option>)}
+                </select>
+                <button disabled={ocupado || !escolhida} onClick={usarEmpresa}>Usar esta empresa</button>
+              </>
+            )}
+          </div>
+        ) : (
+          <p className="dica">Para usar uma empresa cadastrada, entre com Google na aba Empresas. Ou use a planilha:</p>
+        )}
         <div className="linha">
           <button className="secundario" onClick={async () => baixar('MODELO_CONFIGURACAO_EMPRESA.xlsx', await gerarModeloConfig())}>
             Baixar modelo em branco
