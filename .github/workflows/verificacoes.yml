@@ -1,0 +1,36 @@
+# Roda a cada envio e a cada PR. Se qualquer passo falhar, o GitHub
+# mostra um "X" vermelho e o PR não deve ser aprovado.
+name: Verificações
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      # 1º passo, de propósito: nenhum dado sensível pode passar.
+      - name: Verificar dados sensíveis (CNPJ, CPF, arquivos, termos proibidos)
+        env:
+          TERMOS_PROIBIDOS: ${{ secrets.TERMOS_PROIBIDOS }}
+        run: npm run verificar-dados
+
+      - name: Testes automáticos
+        run: npm test
+
+      - name: Verificação de tipos e build
+        run: npm run build
