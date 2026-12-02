@@ -45,13 +45,25 @@ export class ErroConflito extends Error {
   }
 }
 
+/** Tempo máximo de espera por uma resposta do Drive. */
+const LIMITE_MS = 60_000
+
 /** Chamada autenticada à API do Drive, com mensagem de erro em português. */
 async function chamar(url: string, init: RequestInit = {}): Promise<Response> {
   const token = await obterToken()
-  const r = await fetch(url, {
-    ...init,
-    headers: { ...(init.headers ?? {}), Authorization: `Bearer ${token}` },
-  })
+  let r: Response
+  try {
+    r = await fetch(url, {
+      ...init,
+      headers: { ...(init.headers ?? {}), Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(LIMITE_MS),
+    })
+  } catch (e) {
+    if ((e as Error).name === 'TimeoutError') {
+      throw new Error('Drive: sem resposta em 60 segundos. Verifique a internet e tente de novo.')
+    }
+    throw new Error(`Drive: falha de conexão (${(e as Error).message}).`)
+  }
   if (!r.ok) {
     let detalhe = ''
     try {

@@ -262,7 +262,7 @@ export default function Diagnostico() {
         <Passo n={5} titulo="CSV de teste para importar na Domínio" mensagem={msg.csv} bloqueado={!pasta}>
           <p>
             Use uma <strong>empresa de teste</strong> da Domínio. Informe uma data de período aberto e dois códigos
-            reduzidos de contas analíticas dessa empresa. Veja o roteiro em <code>docs/TESTE_IMPORTACAO_DOMINIO.md</code>.
+            reduzidos de contas analíticas dessa empresa. Veja o roteiro no Teste D de <code>docs/TESTES_ETAPA_0.md</code>.
           </p>
           <div className="linha">
             <label>Data<input type="date" value={csvForm.data} onChange={(e) => setCsvForm({ ...csvForm, data: e.target.value })} /></label>

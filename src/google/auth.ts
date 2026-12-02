@@ -67,15 +67,31 @@ async function iniciarCliente(): Promise<ClienteToken> {
     client_id: config.googleClientId,
     scope: config.googleEscopo,
     callback: () => undefined, // substituído a cada pedido
+    // Pop-up fechado ou bloqueado: sem isto o pedido ficaria esperando para sempre.
+    error_callback: (e) => {
+      const motivo: Record<string, string> = {
+        popup_closed: 'A janela de login do Google foi fechada antes de terminar.',
+        popup_failed_to_open: 'O navegador bloqueou a janela de login do Google. Permita pop-ups para este site.',
+      }
+      cancelarPendente?.(new Error(motivo[e.type] ?? `Login do Google falhou (${e.type}).`))
+    },
   })
   return cliente
 }
+
+/** Recusa o pedido de token em andamento (usado quando o pop-up falha). */
+let cancelarPendente: ((e: Error) => void) | null = null
 
 /** Pede um token novo ao Google (abre o pop-up de login/consentimento). */
 async function pedirToken(prompt: '' | 'consent'): Promise<string> {
   const c = await iniciarCliente()
   return new Promise((resolve, reject) => {
+    cancelarPendente = (e) => {
+      cancelarPendente = null
+      reject(e)
+    }
     c.callback = (r) => {
+      cancelarPendente = null
       if (r.error || !r.access_token) {
         reject(new Error(r.error_description || r.error || 'Login cancelado'))
         return
