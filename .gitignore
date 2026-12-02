@@ -1,0 +1,52 @@
+# =============================================================
+# PROTEÇÃO DE DADOS — este repositório é PÚBLICO.
+# Nenhum arquivo de empresa pode entrar aqui: CTBA102, ECD, extratos,
+# planos de contas, de/para, regras, relatórios, CSV da Domínio.
+# Tudo isso vive SOMENTE no Google Drive.
+# =============================================================
+
+# Planilhas e arquivos contábeis
+*.xlsx
+*.xls
+*.xlsm
+*.ods
+*.csv
+*.txt
+*.pdf
+*.ofx
+*.ofc
+*.ret
+*.rem
+*.zip
+*.rar
+*.7z
+
+# JSON de configuração de empresa (o código só usa JSON nas pastas abaixo)
+*.json
+!package.json
+!package-lock.json
+!tsconfig*.json
+!.vscode/*.json
+
+# Pastas de trabalho locais
+dados/
+entrada/
+saida/
+_config/
+CONVERSOR_DOMINIO/
+
+# Lista privada de termos proibidos (nomes de empresas etc.)
+.termos-proibidos
+
+# Variáveis de ambiente locais (Client ID de teste etc.)
+.env
+.env.*
+!.env.exemplo
+
+# Dependências e build
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+Thumbs.db
