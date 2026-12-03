@@ -10,6 +10,7 @@
 import type ExcelJS from 'exceljs'
 import { MODELO_CONFIG, PARAMETROS } from '../core/config/planilhaConfig'
 import type { ConfigEmpresa } from '../core/config/tipos'
+import type { Aba, Cor } from '../core/revisao/planilha'
 import { decodificarWindows1252 } from '../core/csv/windows1252'
 
 const carregarExcelJS = async () => (await import('exceljs')).default
@@ -131,6 +132,46 @@ export async function gerarPlanilhaConfig(config: ConfigEmpresa): Promise<Blob> 
     ws.columns.forEach((c) => (c.width = 24))
     // Códigos como TEXTO: o Excel não pode comer zeros à esquerda nem virar notação científica.
     for (const l of linhas[aba] ?? []) ws.addRow(l.map((v) => (typeof v === 'number' && aba !== 'MapaItem' ? String(v) : v)))
+  }
+  const buffer = await wb.xlsx.writeBuffer()
+  return new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+}
+
+const FUNDO: Record<Cor, string> = {
+  VERDE: 'FFE6F4EC',
+  AMARELO: 'FFFFF2CC',
+  VERMELHO: 'FFFDE2DF',
+  CINZA: 'FFE7E9EC',
+  TITULO: 'FFE8F0FA',
+}
+
+/**
+ * Grava abas montadas pelo núcleo (ex.: planilha de validação) em .xlsx,
+ * com cabeçalho azul, cores por linha, filtro e valores em formato contábil.
+ */
+export async function gerarXlsx(abas: Aba[]): Promise<Blob> {
+  const ExcelJS = await carregarExcelJS()
+  const wb = new ExcelJS.Workbook()
+  for (const aba of abas) {
+    const ws = wb.addWorksheet(aba.nome, { views: [{ state: 'frozen', ySplit: aba.cabecalho.length ? 1 : 0 }] })
+    aba.larguras.forEach((w, i) => (ws.getColumn(i + 1).width = w))
+    if (aba.cabecalho.length) {
+      ws.addRow(aba.cabecalho)
+      ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }
+      ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF083A73' } }
+      ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: aba.cabecalho.length } }
+    }
+    for (const l of aba.linhas) {
+      const row = ws.addRow(l.valores)
+      if (l.negrito) row.font = { bold: true }
+      if (l.cor) {
+        const n = Math.max(l.valores.length, aba.cabecalho.length)
+        for (let c = 1; c <= n; c++) row.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: FUNDO[l.cor] } }
+      }
+      aba.colunasValor.forEach((c) => {
+        if (typeof l.valores[c] === 'number') row.getCell(c + 1).numFmt = '#,##0.00;-#,##0.00'
+      })
+    }
   }
   const buffer = await wb.xlsx.writeBuffer()
   return new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })

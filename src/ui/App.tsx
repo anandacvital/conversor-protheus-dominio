@@ -8,10 +8,12 @@ import { useState } from 'react'
 import Comparativo from './Comparativo'
 import Diagnostico from './Diagnostico'
 import Empresas from './Empresas'
+import Revisao from './Revisao'
 import { SessaoProvider } from './sessao'
 
 const ABAS = [
   { id: 'empresas', titulo: 'Empresas', componente: Empresas },
+  { id: 'revisao', titulo: 'Revisão do mês', componente: Revisao },
   { id: 'conversao', titulo: 'Conversão e comparativo', componente: Comparativo },
   { id: 'diagnostico', titulo: 'Diagnóstico (Google e Domínio)', componente: Diagnostico },
 ] as const
