@@ -24,6 +24,7 @@ import {
   type Empresa,
 } from '../core/empresas/modelo'
 import { avaliarTrava, novaTrava, TRAVA_LIVRE, type Trava } from '../core/empresas/trava'
+import { mesAno, type Rascunho } from '../core/revisao/modelo'
 import {
   buscarNaPasta,
   buscarOuCriarPasta,
@@ -186,3 +187,31 @@ export class LogSessao {
     }
   }
 }
+
+// --- Revisão do mês -------------------------------------------------------------
+
+/**
+ * Pasta de saída do período: <raiz>/<CNPJ>_<NOME>/<ANO>/<MM-AAAA>.
+ * O nome da pasta da empresa segue o cadastro (CNPJ não muda).
+ */
+export async function pastaDoPeriodo(raizId: string, empresa: Empresa, periodo: string): Promise<string> {
+  const pEmpresa = await buscarOuCriarPasta(nomePastaEmpresa(empresa.cnpj, empresa.nomeCurto), raizId)
+  const pAno = await buscarOuCriarPasta(periodo.slice(0, 4), pEmpresa.id)
+  const pMes = await buscarOuCriarPasta(mesAno(periodo), pAno.id)
+  return pMes.id
+}
+
+export const nomeRascunho = (periodo: string) => `RASCUNHO_${mesAno(periodo)}.json`
+
+/** Lê o rascunho do período, se existir. */
+export async function abrirRascunho(pastaPeriodoId: string, periodo: string): Promise<JsonDrive<Rascunho> | null> {
+  const arq = await buscarNaPasta(pastaPeriodoId, nomeRascunho(periodo))
+  return arq ? lerJson<Rascunho>(arq.id) : null
+}
+
+export async function criarRascunho(pastaPeriodoId: string, r: Rascunho): Promise<JsonDrive<Rascunho>> {
+  return criarJson(nomeRascunho(r.periodo), pastaPeriodoId, r)
+}
+
+/** Salva o rascunho (recusa se outra pessoa salvou depois da leitura). */
+export const salvarRascunho = (lido: JsonDrive<Rascunho>, r: Rascunho) => gravarJsonSeguro(lido, r)

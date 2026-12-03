@@ -143,3 +143,24 @@ button.indicador.selecionado { outline: 2px solid var(--azul); }
 .paginacao { justify-content: center; align-items: center; }
 h3 { font-size: 0.95rem; margin: 18px 0 6px; color: var(--azul-escuro); }
 main { max-width: 1180px; }
+
+/* --- Revisão do mês (Etapa 3) --- */
+.tabela-rolavel { overflow-x: auto; }
+.grade-revisao td { vertical-align: top; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+td.texto-curto { max-width: 360px; }
+td.acoes { white-space: nowrap; }
+td.acoes button { margin: 0 4px 4px 0; padding: 4px 10px; }
+tr.detalhe > td { background: #f8fafc; }
+.detalhe-doc h4 { margin: 12px 0 6px; font-size: 0.9rem; color: var(--texto-suave); }
+.selo { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
+.selo.verde { background: var(--verde-fundo); color: var(--verde); }
+.selo.amarelo { background: var(--amarelo-fundo); color: #8a6100; }
+.selo.vermelho { background: var(--vermelho-fundo); color: var(--vermelho); }
+.selo.cinza { background: #eef0f3; color: var(--texto-suave); }
+.acoes-massa { align-items: center; margin: 8px 0; }
+.acoes-massa input { min-width: 260px; }
+label.largo { flex: 1 1 320px; }
+label.largo input { width: 100%; }
+label.caixa { flex-direction: row; align-items: center; gap: 6px; }
+.grade-revisao { width: 100%; }

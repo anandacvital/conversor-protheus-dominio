@@ -68,7 +68,18 @@ export interface OpcoesConversao {
    * anteriores ao arquivo (para abrir a apuração anual por classe).
    */
   saldosDepreciacaoAnteriores?: Record<string, number>
+  /**
+   * Decisões da revisão humana (Etapa 3) que mudam a conversão:
+   *  - trocas: conta Domínio escolhida para uma partida, pela chave
+   *    "<linha da planilha>|<D ou C>"; vale sobre de/para e mapas;
+   *  - exclusoes: documentos excluídos, pela chave do documento.
+   */
+  trocas?: Record<string, { reduzido: string; por: string }>
+  exclusoes?: Record<string, { motivo: string; por: string }>
 }
+
+/** Chave de uma partida para a troca de conta na revisão. */
+export const chavePartida = (linhaPlanilha: number, lado: 'D' | 'C') => `${linhaPlanilha}|${lado}`
 
 // --- Classificação do documento ----------------------------------------------------
 
@@ -118,6 +129,7 @@ interface ContextoDocumento {
   ehApuracao: boolean
   saldosDepreciacao: Map<string, number>
   mensagens: Mensagem[]
+  trocas?: OpcoesConversao['trocas']
 }
 
 /**
@@ -171,6 +183,20 @@ function resolverDepreciacao(ctx: ContextoDocumento, mapa: MapaDepreciacao, p: O
 }
 
 function resolverPartida(ctx: ContextoDocumento, p: Omit<Partida, 'nivel'>): Partida[] {
+  // Conta escolhida por uma pessoa na revisão: vale sobre de/para e mapas.
+  const troca = ctx.trocas?.[chavePartida(p.linha.linhaPlanilha, p.lado)]
+  if (troca) {
+    const r = validarReduzido(ctx.ix, troca.reduzido, `Linha ${p.linha.linhaPlanilha} (conta trocada na revisão)`)
+    r.mensagens.forEach((t) => ctx.mensagens.push({ nivel: r.nivel, texto: t, linhaPlanilha: p.linha.linhaPlanilha }))
+    if (r.reduzido) {
+      ctx.mensagens.push({
+        nivel: 'VERDE',
+        texto: `Conta ${p.lado === 'D' ? 'débito' : 'crédito'} trocada na revisão por ${troca.por}: reduzido ${troca.reduzido}`,
+        linhaPlanilha: p.linha.linhaPlanilha,
+      })
+    }
+    return [{ ...p, reduzido: r.reduzido, nivel: r.nivel }]
+  }
   const mapaDep = ctx.ix.config.mapasDepreciacao.find((m) => m.contaProtheus === p.contaProtheus)
   if (mapaDep) return resolverDepreciacao(ctx, mapaDep, p)
 
@@ -242,7 +268,9 @@ function converterDocumento(
   const ehApuracao = ehDocumentoApuracao(config, doc)
   const base = { documento: doc, mensagens, linhasExcluidas, partidas: [] as Partida[], lotes: [] as LoteDominio[], ehApuracao }
 
-  // 1. Exclusões do documento inteiro
+  // 1. Exclusões do documento inteiro (decisão da revisão primeiro)
+  const excluido = opcoes.exclusoes?.[doc.chave]
+  if (excluido) return { ...base, status: 'CINZA', motivoExclusao: `Excluído na revisão por ${excluido.por}: ${excluido.motivo}` }
   const porLote = motivoExclusaoPorLote(config, doc)
   if (porLote) return { ...base, status: 'CINZA', motivoExclusao: porLote }
 
@@ -290,7 +318,7 @@ function converterDocumento(
   }
 
   // 3. Partidas e contas
-  const ctx: ContextoDocumento = { ix, doc, ehApuracao, saldosDepreciacao, mensagens }
+  const ctx: ContextoDocumento = { ix, doc, ehApuracao, saldosDepreciacao, mensagens, trocas: opcoes.trocas }
   const partidas = linhasValidas.flatMap(partidasDaLinha).flatMap((p) => resolverPartida(ctx, p))
 
   // 4. D = C do documento
